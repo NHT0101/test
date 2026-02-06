@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản Lý Sinh Viên (Full CRUD)</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        
+        /* Style cho Form */
+        .form-container { background: #f9f9f9; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+        .input-group { display: flex; flex-direction: column; }
+        .input-group label { margin-bottom: 5px; font-weight: bold; font-size: 14px; }
+        input { padding: 10px; border: 1px solid #ddd; border-radius: 4px; min-width: 200px; }
+        
+        /* Style cho Button */
+        button { padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; color: white; font-weight: bold; }
+        #btnSave { background-color: #28a745; } /* Màu xanh lá */
+        #btnSave:hover { background-color: #218838; }
+        .btn-edit { background-color: #ffc107; color: black; } /* Màu vàng */
+        .btn-delete { background-color: #dc3545; } /* Màu đỏ */
+        
+        /* Style cho Bảng */
+        table { width: 100%; border-collapse: collapse; margin-top: 30px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background-color: #007bff; color: white; }
+        tr:hover { background-color: #f1f1f1; }
+        img.avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+    </style>
+</head>
+<body>
+
+    <h1>Quản Lý Sinh Viên</h1>
+
+    <div class="form-container">
+        <input type="hidden" id="studentId"> 
+
+        <div class="input-group">
+            <label>Họ và Tên</label>
+            <input type="text" id="name" placeholder="Nhập tên sinh viên...">
+        </div>
+        
+        <div class="input-group">
+            <label>Số điện thoại</label>
+            <input type="text" id="phone" placeholder="Nhập SĐT...">
+        </div>
+
+        <button onclick="saveData()" id="btnSave">Lưu thông tin</button>
+        <button onclick="resetForm()" style="background-color: #6c757d;">Hủy</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Ảnh</th>
+                <th>Họ tên</th>
+                <th>Điện thoại</th>
+                <th style="width: 150px;">Hành động</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody">
+            </tbody>
+    </table>
+
+    <script>
+        // --- CẤU HÌNH ---
+        // ⚠️ DÁN LINK MOCKAPI 
+        const API_URL = 'https://698591d06964f10bf2539a33.mockapi.io/sinhvien'; 
+        
+        // --- 1. READ: Lấy danh sách sinh viên ---
+        async function getStudents() {
+            try {
+                const response = await fetch(API_URL);
+                const data = await response.json();
+                renderTable(data);
+            } catch (error) {
+                console.error('Lỗi khi lấy dữ liệu:', error);
+            }
+        }
+
+        function renderTable(data) {
+            const tableBody = document.getElementById('tableBody');
+            tableBody.innerHTML = ''; // Xóa bảng cũ
+
+            data.forEach(sv => {
+                const row = `
+                    <tr>
+                        <td>${sv.id}</td>
+                        <td><img src="${sv.avatar}" class="avatar" onerror="this.src='https://via.placeholder.com/40'"></td>
+                        <td>${sv.name}</td>
+                        <td>${sv.phone}</td>
+                        <td>
+                            <button class="btn-edit" onclick="editStudent('${sv.id}', '${sv.name}', '${sv.phone}')">Sửa</button>
+                            <button class="btn-delete" onclick="deleteStudent('${sv.id}')">Xóa</button>
+                        </td>
+                    </tr>
+                `;
+                tableBody.innerHTML += row;
+            });
+        }
+
+        // --- 2. CREATE & UPDATE: Xử lý nút Lưu ---
+        async function saveData() {
+            const id = document.getElementById('studentId').value;
+            const name = document.getElementById('name').value;
+            const phone = document.getElementById('phone').value;
+
+            if (!name || !phone) {
+                alert("Vui lòng nhập đủ thông tin!");
+                return;
+            }
+
+            const studentData = { name: name, phone: phone };
+
+            // Nếu có ID -> Đang SỬA (PUT), Ngược lại -> Đang THÊM (POST)
+            if (id) {
+                await fetch(`${API_URL}/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(studentData)
+                });
+            } else {
+                // Thêm avatar mặc định khi tạo mới
+                studentData.avatar = `https://cloudflare-ipfs.com/ipfs/Qmd3W5DuhgHirLHGVixi6V76LhCkZUz6pnFt5AJBiyvHye/avatar/${Math.floor(Math.random()*100)}.jpg`;
+                
+                await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(studentData)
+                });
+            }
+
+            resetForm(); // Xóa trắng form
+            getStudents(); // Tải lại bảng
+        }
+
+        // --- 3. CHUẨN BỊ SỬA: Đưa dữ liệu lên form ---
+        function editStudent(id, name, phone) {
+            document.getElementById('studentId').value = id; // Lưu ID vào ô ẩn
+            document.getElementById('name').value = name;
+            document.getElementById('phone').value = phone;
+            document.getElementById('btnSave').innerText = "Cập nhật"; // Đổi tên nút
+            document.getElementById('btnSave').style.backgroundColor = "#ffc107"; // Đổi màu vàng
+            document.getElementById('btnSave').style.color = "black";
+        }
+
+        // --- 4. DELETE: Xóa sinh viên ---
+        async function deleteStudent(id) {
+            if (confirm("Bạn có chắc chắn muốn xóa sinh viên này?")) {
+                await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+                getStudents();
+            }
+        }
+
+        // --- TIỆN ÍCH: Reset form về trạng thái thêm mới ---
+        function resetForm() {
+            document.getElementById('studentId').value = '';
+            document.getElementById('name').value = '';
+            document.getElementById('phone').value = '';
+            document.getElementById('btnSave').innerText = "Lưu thông tin"; // Trả về nút thêm
+            document.getElementById('btnSave').style.backgroundColor = "#28a745"; // Trả về màu xanh
+            document.getElementById('btnSave').style.color = "white";
+        }
+
+        // Chạy hàm lấy danh sách khi mở trang
+        getStudents();
+
+    </script>
+</body>
+</html>
